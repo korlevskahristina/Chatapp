@@ -1,18 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
-<android.support.constraint.ConstraintLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:paddingLeft="10dp"
-    android:paddingTop="20dp"
-    android:paddingBottom="20dp">
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="14dp">
 
     <TextView
+        android:id="@+id/chatroom_initial"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="@drawable/circle_primary"
+        android:gravity="center"
+        android:textColor="@color/White"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/chatroom_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/Black"
+            android:textSize="17sp" />
+
+        <TextView
+            android:id="@+id/chatroom_preview"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/DarkGrey"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/chatroom_time"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:id="@+id/chatroom_title"
-        android:textColor="#000"
-        android:text="Chatroom name"
-        android:textSize="17sp"
-        />
-</android.support.constraint.ConstraintLayout>
+        android:layout_marginStart="8dp"
+        android:textColor="@color/DarkGrey"
+        android:textSize="12sp" />
+</LinearLayout>

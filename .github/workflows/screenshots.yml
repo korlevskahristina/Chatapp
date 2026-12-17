@@ -1,0 +1,69 @@
+name: Screenshot tour
+
+# Starts an Android emulator on GitHub's servers, uses the app like a person
+# (register, create a room, chat, change avatar, second user replies)
+# and saves a screenshot of every screen. Uses local Firebase emulators,
+# so no real accounts or messages are created.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Enable hardware acceleration for the Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Java 25 for the Firebase emulators, Java 17 (listed last = default) for the Android build.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            25
+            17
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 8.10.2
+
+      - name: Build app and test (pointing at the Firebase emulators)
+        run: gradle assembleDebug assembleDebugAndroidTest -PuseFirebaseEmulator=true --stacktrace
+
+      - name: Start Firebase emulators
+        run: |
+          npm install -g firebase-tools
+          export JAVA_HOME="$JAVA_HOME_25_X64" PATH="$JAVA_HOME_25_X64/bin:$PATH"
+          java -version
+          firebase emulators:start --only auth,firestore --project chatapp-16ef4 > firebase-emulators.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -s localhost:9099 > /dev/null && curl -s localhost:8080 > /dev/null; then echo "Emulators ready"; exit 0; fi
+            sleep 2
+          done
+          cat firebase-emulators.log; exit 1
+
+      - name: Run the tour on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: ./.github/scripts/screenshot-tour.sh
+
+      - name: Keep emulator log
+        if: always()
+        run: mkdir -p screenshots && cp firebase-emulators.log screenshots/ || true
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/

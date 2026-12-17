@@ -1,40 +1,51 @@
 package com.example.chatapp.adapters;
 
-import android.support.annotation.NonNull;
-import android.support.v7.widget.RecyclerView;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
 import com.example.chatapp.R;
 import com.example.chatapp.models.Chatroom;
+import com.example.chatapp.util.TimeFormat;
 
 import java.util.ArrayList;
 
-public class ChatroomRecyclerAdapter extends RecyclerView.Adapter<ChatroomRecyclerAdapter.ViewHolder>{
+public class ChatroomRecyclerAdapter extends RecyclerView.Adapter<ChatroomRecyclerAdapter.ViewHolder> {
 
-    private ArrayList<Chatroom> mChatrooms = new ArrayList<>();
-    private ChatroomRecyclerClickListener mChatroomRecyclerClickListener;
+    private final ArrayList<Chatroom> mChatrooms;
+    private final ChatroomRecyclerClickListener mClickListener;
 
-    public ChatroomRecyclerAdapter(ArrayList<Chatroom> chatrooms, ChatroomRecyclerClickListener chatroomRecyclerClickListener) {
+    public ChatroomRecyclerAdapter(ArrayList<Chatroom> chatrooms, ChatroomRecyclerClickListener clickListener) {
         this.mChatrooms = chatrooms;
-        mChatroomRecyclerClickListener = chatroomRecyclerClickListener;
+        this.mClickListener = clickListener;
     }
 
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.layout_chatroom_list_item, parent, false);
-        final ViewHolder holder = new ViewHolder(view, mChatroomRecyclerClickListener);
-
-
-        return holder;
+        return new ViewHolder(view);
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        ((ViewHolder)holder).chatroomTitle.setText(mChatrooms.get(position).getTitle());
+        Chatroom room = mChatrooms.get(position);
+        String title = TextUtils.isEmpty(room.getTitle()) ? "?" : room.getTitle();
+        holder.title.setText(title);
+        holder.initial.setText(title.substring(0, 1).toUpperCase());
+
+        if (TextUtils.isEmpty(room.getLast_message())) {
+            holder.preview.setText(R.string.no_messages_yet);
+            holder.time.setText("");
+        } else {
+            holder.preview.setText(room.getLast_message());
+            holder.time.setText(TimeFormat.format(room.getLast_message_at()));
+        }
     }
 
     @Override
@@ -42,26 +53,25 @@ public class ChatroomRecyclerAdapter extends RecyclerView.Adapter<ChatroomRecycl
         return mChatrooms.size();
     }
 
-    public class ViewHolder extends RecyclerView.ViewHolder implements
-            View.OnClickListener
-    {
-        TextView chatroomTitle;
-        ChatroomRecyclerClickListener clickListener;
+    public class ViewHolder extends RecyclerView.ViewHolder {
+        final TextView title, preview, time, initial;
 
-        public ViewHolder(View itemView, ChatroomRecyclerClickListener clickListener) {
+        public ViewHolder(View itemView) {
             super(itemView);
-            chatroomTitle = itemView.findViewById(R.id.chatroom_title);
-            this.clickListener = clickListener;
-            itemView.setOnClickListener(this);
-        }
-
-        @Override
-        public void onClick(View v) {
-            clickListener.onChatroomSelected(getAdapterPosition());
+            title = itemView.findViewById(R.id.chatroom_title);
+            preview = itemView.findViewById(R.id.chatroom_preview);
+            time = itemView.findViewById(R.id.chatroom_time);
+            initial = itemView.findViewById(R.id.chatroom_initial);
+            itemView.setOnClickListener(v -> {
+                int position = getBindingAdapterPosition();
+                if (position != RecyclerView.NO_POSITION) {
+                    mClickListener.onChatroomSelected(position);
+                }
+            });
         }
     }
 
     public interface ChatroomRecyclerClickListener {
-        public void onChatroomSelected(int position);
+        void onChatroomSelected(int position);
     }
 }

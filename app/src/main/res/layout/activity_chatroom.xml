@@ -1,59 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/White">
-    <RelativeLayout
+    android:background="@color/chatBackground">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/chatmessage_recycler_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginBottom="40dp"
-        >
+        android:layout_above="@+id/input_bar"
+        android:clipToPadding="false"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp" />
 
-        <android.support.v7.widget.RecyclerView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:id="@+id/chatmessage_recycler_view">
+    <TextView
+        android:id="@+id/empty_view"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
+        android:text="@string/empty_chat"
+        android:textColor="@color/DarkGrey"
+        android:visibility="gone" />
 
-
-        </android.support.v7.widget.RecyclerView>
-
-    </RelativeLayout>
-
-
-    <RelativeLayout
+    <LinearLayout
+        android:id="@+id/input_bar"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
-        android:background="@drawable/grey_border_top">
-
-        <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_alignParentRight="true"
-            android:layout_centerVertical="true"
-            android:src="@drawable/ic_check_green_24dp"
-            android:id="@+id/checkmark"/>
+        android:background="@color/White"
+        android:elevation="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp">
 
         <EditText
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
             android:id="@+id/input_message"
-            android:background="@null"
-            android:layout_toLeftOf="@+id/checkmark"
-            android:gravity="center_vertical"
-            android:textSize="14sp"
-            android:hint="new message..."
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/input_background"
+            android:hint="@string/message_hint"
+            android:imeOptions="actionSend"
+            android:importantForAutofill="no"
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLines="4"
+            android:minHeight="44dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:textColor="@color/Black"
-            android:layout_marginLeft="5dp"/>
+            android:textSize="15sp" />
 
-
-    </RelativeLayout>
+        <ImageButton
+            android:id="@+id/checkmark"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/circle_primary"
+            android:contentDescription="@string/send"
+            android:src="@drawable/ic_send_white_24dp" />
+    </LinearLayout>
 
     <FrameLayout
+        android:id="@+id/user_list_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:id="@+id/user_list_container">
-
-    </FrameLayout>
+        android:elevation="10dp" />
 </RelativeLayout>

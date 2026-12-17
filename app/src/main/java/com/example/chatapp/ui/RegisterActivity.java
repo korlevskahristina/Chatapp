@@ -2,161 +2,100 @@ package com.example.chatapp.ui;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.support.annotation.NonNull;
-import android.support.annotation.Nullable;
-import android.support.design.widget.Snackbar;
-import android.support.v7.app.AppCompatActivity;
-import android.util.Log;
 import android.view.View;
-import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.chatapp.Constants;
 import com.example.chatapp.R;
+import com.example.chatapp.UserClient;
 import com.example.chatapp.models.User;
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.auth.AuthResult;
+import com.example.chatapp.util.Check;
+import com.example.chatapp.util.Errors;
 import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreSettings;
 
-import static android.text.TextUtils.isEmpty;
-import static com.example.chatapp.util.Check.doStringsMatch;
-
-public class RegisterActivity extends AppCompatActivity implements
-        View.OnClickListener
-{
-    private static final String TAG = "RegisterActivity";
+public class RegisterActivity extends AppCompatActivity {
 
     private EditText mEmail, mPassword, mConfirmPassword;
     private ProgressBar mProgressBar;
-
-
-    private FirebaseFirestore mDb;
-
+    private View mRegisterButton;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_register);
-        mEmail = (EditText) findViewById(R.id.input_email);
-        mPassword = (EditText) findViewById(R.id.input_password);
-        mConfirmPassword = (EditText) findViewById(R.id.input_confirm_password);
-        mProgressBar = (ProgressBar) findViewById(R.id.progressBar);
+        if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        setTitle(R.string.register);
 
-        findViewById(R.id.btn_register).setOnClickListener(this);
-
-        mDb = FirebaseFirestore.getInstance();
-
-        hideSoftKeyboard();
-    }
-
-
-    public void registerNewEmail(final String email, String password){
-
-        showDialog();
-
-        FirebaseAuth.getInstance().createUserWithEmailAndPassword(email, password)
-                .addOnCompleteListener(new OnCompleteListener<AuthResult>() {
-                    @Override
-                    public void onComplete(@NonNull Task<AuthResult> task) {
-                        Log.d(TAG, "createUserWithEmail:onComplete:" + task.isSuccessful());
-
-                        if (task.isSuccessful()){
-                            Log.d(TAG, "onComplete: AuthState: " + FirebaseAuth.getInstance().getCurrentUser().getUid());
-
-                            User user = new User();
-                            user.setEmail(email);
-                            user.setUsername(email.substring(0, email.indexOf("@")));
-                            user.setUser_id(FirebaseAuth.getInstance().getUid());
-
-                            FirebaseFirestoreSettings settings = new FirebaseFirestoreSettings.Builder()
-                                    .setTimestampsInSnapshotsEnabled(true)
-                                    .build();
-                            mDb.setFirestoreSettings(settings);
-
-                            DocumentReference newUserRef = mDb
-                                    .collection(getString(R.string.collection_users))
-                                    .document(FirebaseAuth.getInstance().getUid());
-
-                            newUserRef.set(user).addOnCompleteListener(new OnCompleteListener<Void>() {
-                                @Override
-                                public void onComplete(@NonNull Task<Void> task) {
-                                    hideDialog();
-
-                                    if(task.isSuccessful()){
-                                        redirectLoginScreen();
-                                    }else{
-                                        View parentLayout = findViewById(android.R.id.content);
-                                        Snackbar.make(parentLayout, "Something went wrong.", Snackbar.LENGTH_SHORT).show();
-                                    }
-                                }
-                            });
-
-                        }
-                        else {
-                            View parentLayout = findViewById(android.R.id.content);
-                            Snackbar.make(parentLayout, "Something went wrong.", Snackbar.LENGTH_SHORT).show();
-                            hideDialog();
-                        }
-
-                    }
-                });
-    }
-
-
-    private void redirectLoginScreen(){
-        Log.d(TAG, "redirectLoginScreen: redirecting to login screen.");
-
-        Intent intent = new Intent(RegisterActivity.this, LoginActivity.class);
-        startActivity(intent);
-        finish();
-    }
-
-
-    private void showDialog(){
-        mProgressBar.setVisibility(View.VISIBLE);
-
-    }
-
-    private void hideDialog(){
-        if(mProgressBar.getVisibility() == View.VISIBLE){
-            mProgressBar.setVisibility(View.INVISIBLE);
-        }
-    }
-
-    private void hideSoftKeyboard(){
-        this.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        mEmail = findViewById(R.id.input_email);
+        mPassword = findViewById(R.id.input_password);
+        mConfirmPassword = findViewById(R.id.input_confirm_password);
+        mProgressBar = findViewById(R.id.progressBar);
+        mRegisterButton = findViewById(R.id.btn_register);
+        mRegisterButton.setOnClickListener(v -> attemptRegister());
     }
 
     @Override
-    public void onClick(View view) {
-        switch (view.getId()){
-            case R.id.btn_register:{
-                Log.d(TAG, "onClick: attempting to register.");
+    public boolean onSupportNavigateUp() {
+        finish();
+        return true;
+    }
 
+    private void attemptRegister() {
+        String email = mEmail.getText().toString().trim();
+        String password = mPassword.getText().toString();
+        String confirm = mConfirmPassword.getText().toString();
 
-                if(!isEmpty(mEmail.getText().toString())
-                        && !isEmpty(mPassword.getText().toString())
-                        && !isEmpty(mConfirmPassword.getText().toString())){
-
-                    if(doStringsMatch(mPassword.getText().toString(), mConfirmPassword.getText().toString())){
-
-
-                        registerNewEmail(mEmail.getText().toString(), mPassword.getText().toString());
-                    }else{
-                        Toast.makeText(RegisterActivity.this, "Passwords do not Match", Toast.LENGTH_SHORT).show();
-                    }
-
-                }else{
-                    Toast.makeText(RegisterActivity.this, "You must fill out all the fields", Toast.LENGTH_SHORT).show();
-                }
-                break;
-            }
+        if (Check.isEmpty(email) || Check.isEmpty(password) || Check.isEmpty(confirm)) {
+            Toast.makeText(this, R.string.error_fill_all_fields, Toast.LENGTH_SHORT).show();
+        } else if (!Check.isValidEmail(email)) {
+            mEmail.setError(getString(R.string.error_invalid_email));
+        } else if (password.length() < Constants.MIN_PASSWORD_LENGTH) {
+            mPassword.setError(getString(R.string.error_invalid_password));
+        } else if (!Check.doStringsMatch(password, confirm)) {
+            mConfirmPassword.setError(getString(R.string.error_passwords_dont_match));
+        } else {
+            registerNewEmail(email, password);
         }
     }
-}
 
+    private void registerNewEmail(final String email, String password) {
+        showProgress(true);
+
+        FirebaseAuth.getInstance().createUserWithEmailAndPassword(email, password)
+                .addOnSuccessListener(result -> {
+                    String uid = result.getUser().getUid();
+                    User user = new User(email, uid, User.usernameFromEmail(email), null);
+
+                    FirebaseFirestore.getInstance()
+                            .collection(getString(R.string.collection_users))
+                            .document(uid)
+                            .set(user)
+                            .addOnCompleteListener(task -> {
+                                showProgress(false);
+                                // Even if this write failed, UserClient.ensureUser recreates the profile.
+                                ((UserClient) getApplicationContext()).setUser(user);
+                                Toast.makeText(this, R.string.account_created, Toast.LENGTH_SHORT).show();
+                                // Firebase signs new accounts in automatically: go straight to the chatrooms.
+                                Intent intent = new Intent(this, MainActivity.class);
+                                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                                startActivity(intent);
+                                finish();
+                            });
+                })
+                .addOnFailureListener(e -> {
+                    showProgress(false);
+                    Toast.makeText(this, Errors.friendly(this, e), Toast.LENGTH_LONG).show();
+                });
+    }
+
+    private void showProgress(boolean show) {
+        mProgressBar.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+        mRegisterButton.setEnabled(!show);
+    }
+}
