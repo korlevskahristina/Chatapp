@@ -39,7 +39,9 @@ import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 public class ChatroomActivity extends AppCompatActivity {
 
@@ -55,6 +57,9 @@ public class ChatroomActivity extends AppCompatActivity {
     private FirebaseFirestore mDb;
     private final ArrayList<ChatMessage> mMessages = new ArrayList<>();
     private final ArrayList<User> mUserList = new ArrayList<>();
+    /** Current profiles (name, avatar) by user id, fetched from the Users collection. */
+    private final Map<String, User> mProfiles = new HashMap<>();
+    private final Set<String> mRequestedProfiles = new HashSet<>();
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -103,6 +108,8 @@ public class ChatroomActivity extends AppCompatActivity {
                 return;
             }
             mUser = user;
+            mProfiles.put(user.getUser_id(), user);
+            mRequestedProfiles.add(user.getUser_id());
             joinChatroom();
             updateSendButton();
         });
@@ -156,7 +163,9 @@ public class ChatroomActivity extends AppCompatActivity {
                     int oldSize = mMessages.size();
                     mMessages.clear();
                     for (QueryDocumentSnapshot doc : snapshots) {
-                        mMessages.add(doc.toObject(ChatMessage.class));
+                        ChatMessage message = doc.toObject(ChatMessage.class);
+                        mMessages.add(message);
+                        if (message.getUser() != null) loadProfile(message.getUser().getUser_id());
                     }
                     mChatMessageRecyclerAdapter.notifyDataSetChanged();
                     mEmptyView.setVisibility(mMessages.isEmpty() ? View.VISIBLE : View.GONE);
@@ -175,7 +184,9 @@ public class ChatroomActivity extends AppCompatActivity {
                     if (e != null || snapshots == null) return;
                     mUserList.clear();
                     for (QueryDocumentSnapshot doc : snapshots) {
-                        mUserList.add(doc.toObject(User.class));
+                        User member = doc.toObject(User.class);
+                        mUserList.add(member);
+                        loadProfile(member.getUser_id());
                     }
                     if (getSupportActionBar() != null) {
                         getSupportActionBar().setSubtitle(getResources().getQuantityString(
@@ -184,8 +195,21 @@ public class ChatroomActivity extends AppCompatActivity {
                 });
     }
 
+    /** Fetches a user's current profile once, so renamed users and new avatars show correctly. */
+    private void loadProfile(String userId) {
+        if (userId == null || !mRequestedProfiles.add(userId)) return;
+        mDb.collection(getString(R.string.collection_users)).document(userId).get()
+                .addOnSuccessListener(doc -> {
+                    User profile = doc.toObject(User.class);
+                    if (profile == null || isFinishing()) return;
+                    mProfiles.put(userId, profile);
+                    mChatMessageRecyclerAdapter.notifyDataSetChanged();
+                })
+                .addOnFailureListener(e -> mRequestedProfiles.remove(userId));
+    }
+
     private void initChatroomRecyclerView() {
-        mChatMessageRecyclerAdapter = new ChatMessageRecyclerAdapter(mMessages, this);
+        mChatMessageRecyclerAdapter = new ChatMessageRecyclerAdapter(mMessages, mProfiles, this);
         LinearLayoutManager layoutManager = new LinearLayoutManager(this);
         layoutManager.setStackFromEnd(true);
         mChatMessageRecyclerView.setLayoutManager(layoutManager);
@@ -233,7 +257,12 @@ public class ChatroomActivity extends AppCompatActivity {
     private void inflateUserListFragment() {
         hideSoftKeyboard();
 
-        UserListFragment fragment = UserListFragment.newInstance(new ArrayList<>(mUserList));
+        ArrayList<User> members = new ArrayList<>();
+        for (User member : mUserList) {
+            User current = mProfiles.get(member.getUser_id());
+            members.add(current != null ? current : member);
+        }
+        UserListFragment fragment = UserListFragment.newInstance(members);
         FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
         transaction.setCustomAnimations(R.anim.slide_in_up, R.anim.slide_out_up, R.anim.slide_in_down, R.anim.slide_out_down);
         transaction.replace(R.id.user_list_container, fragment, getString(R.string.fragment_user_list));

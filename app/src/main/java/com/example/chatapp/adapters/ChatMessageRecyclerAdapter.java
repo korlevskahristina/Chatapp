@@ -19,6 +19,7 @@ import com.example.chatapp.util.TimeFormat;
 import com.google.firebase.auth.FirebaseAuth;
 
 import java.util.ArrayList;
+import java.util.Map;
 
 /** Chat bubbles: my messages on the right, everyone else's on the left with name and avatar. */
 public class ChatMessageRecyclerAdapter extends RecyclerView.Adapter<ChatMessageRecyclerAdapter.ViewHolder> {
@@ -27,11 +28,24 @@ public class ChatMessageRecyclerAdapter extends RecyclerView.Adapter<ChatMessage
     private static final int TYPE_THEIRS = 2;
 
     private final ArrayList<ChatMessage> mMessages;
+    private final Map<String, User> mProfiles;
     private final Context mContext;
 
-    public ChatMessageRecyclerAdapter(ArrayList<ChatMessage> messages, Context context) {
+    /**
+     * @param profiles current profiles by user id. Messages keep a copy of the author as they were
+     *                 when they wrote it; the current profile wins so new names/avatars show everywhere.
+     */
+    public ChatMessageRecyclerAdapter(ArrayList<ChatMessage> messages, Map<String, User> profiles, Context context) {
         this.mMessages = messages;
+        this.mProfiles = profiles;
         this.mContext = context;
+    }
+
+    private User authorOf(ChatMessage message) {
+        User stored = message.getUser();
+        if (stored == null || stored.getUser_id() == null) return stored;
+        User current = mProfiles.get(stored.getUser_id());
+        return current != null ? current : stored;
     }
 
     @Override
@@ -55,7 +69,7 @@ public class ChatMessageRecyclerAdapter extends RecyclerView.Adapter<ChatMessage
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         ChatMessage message = mMessages.get(position);
-        User author = message.getUser();
+        User author = authorOf(message);
 
         holder.message.setText(message.getMessage());
         // A message that hasn't reached the server yet has no timestamp.
