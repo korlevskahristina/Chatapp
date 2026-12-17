@@ -1,6 +1,6 @@
 package com.example.chatapp.ui;
 
 public interface IProfile {
-
-    void onImageSelected(int resource);
+    /** @param avatarName drawable name of the chosen picture, e.g. "kyle". */
+    void onImageSelected(String avatarName);
 }

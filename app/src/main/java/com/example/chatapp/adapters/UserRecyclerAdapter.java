@@ -1,40 +1,44 @@
 package com.example.chatapp.adapters;
 
-import android.support.annotation.NonNull;
-import android.support.v7.widget.RecyclerView;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.bumptech.glide.Glide;
 import com.example.chatapp.R;
 import com.example.chatapp.models.User;
+import com.example.chatapp.util.Avatars;
 
 import java.util.ArrayList;
 
-public class UserRecyclerAdapter extends RecyclerView.Adapter<UserRecyclerAdapter.ViewHolder>{
+public class UserRecyclerAdapter extends RecyclerView.Adapter<UserRecyclerAdapter.ViewHolder> {
 
-    private ArrayList<User> mUsers = new ArrayList<>();
-
+    private final ArrayList<User> mUsers;
 
     public UserRecyclerAdapter(ArrayList<User> users) {
         this.mUsers = users;
     }
 
-
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.layout_user_list_item, parent, false);
-        final ViewHolder holder = new ViewHolder(view);
-        return holder;
+        return new ViewHolder(view);
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-
-        ((ViewHolder)holder).username.setText(mUsers.get(position).getUsername());
-        ((ViewHolder)holder).email.setText(mUsers.get(position).getEmail());
+        User user = mUsers.get(position);
+        holder.username.setText(user.getUsername());
+        holder.email.setText(user.getEmail());
+        Glide.with(holder.itemView)
+                .load(Avatars.resolve(holder.itemView.getContext(), user.getAvatar()))
+                .into(holder.avatar);
     }
 
     @Override
@@ -42,17 +46,15 @@ public class UserRecyclerAdapter extends RecyclerView.Adapter<UserRecyclerAdapte
         return mUsers.size();
     }
 
-    public class ViewHolder extends RecyclerView.ViewHolder
-    {
-        TextView username, email;
+    public static class ViewHolder extends RecyclerView.ViewHolder {
+        final TextView username, email;
+        final ImageView avatar;
 
         public ViewHolder(View itemView) {
             super(itemView);
             username = itemView.findViewById(R.id.username);
             email = itemView.findViewById(R.id.email);
+            avatar = itemView.findViewById(R.id.user_avatar);
         }
-
-
     }
-
 }

@@ -1,0 +1,31 @@
+rules_version = '2';
+// Suggested security rules. Paste them in Firebase console → Firestore → Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Profiles: anyone signed in can read; you can only write your own.
+    match /Users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    match /Chatrooms/{roomId} {
+      allow read, create: if request.auth != null;
+      // Members may only update the last-message preview.
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['last_message', 'last_message_at']);
+
+      // Sub-collections "Chat Messages" and "User List" (names contain spaces, so match by name).
+      match /{sub}/{docId} {
+        allow read: if request.auth != null;
+        // Messages: you can only post as yourself, and nobody edits or deletes messages.
+        allow create: if request.auth != null && sub == 'Chat Messages'
+          && request.resource.data.user.user_id == request.auth.uid;
+        // Member list: you can only add or remove yourself.
+        allow write: if request.auth != null && sub == 'User List'
+          && docId == request.auth.uid;
+      }
+    }
+  }
+}

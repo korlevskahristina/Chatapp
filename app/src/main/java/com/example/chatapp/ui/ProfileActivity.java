@@ -1,120 +1,120 @@
 package com.example.chatapp.ui;
 
 import android.os.Bundle;
-import android.support.v7.app.AppCompatActivity;
-import android.util.Log;
-import android.view.Menu;
-import android.view.MenuItem;
-import android.view.View;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
 
 import com.bumptech.glide.Glide;
-import com.bumptech.glide.request.RequestOptions;
 import com.example.chatapp.R;
 import com.example.chatapp.UserClient;
 import com.example.chatapp.models.User;
-import com.google.firebase.auth.FirebaseAuth;
+import com.example.chatapp.util.Avatars;
+import com.example.chatapp.util.Check;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import de.hdodenhof.circleimageview.CircleImageView;
 
-public class ProfileActivity extends AppCompatActivity implements
-        View.OnClickListener,
-        IProfile
-{
+public class ProfileActivity extends AppCompatActivity implements IProfile {
 
-    private static final String TAG = "ProfileActivity";
-
-
+    private static final int MAX_USERNAME_LENGTH = 30;
 
     private CircleImageView mAvatarImage;
-
-
-    private ImageListFragment mImageListFragment;
-
+    private TextView mUsername, mEmail;
+    private User mUser;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_profile);
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-        getSupportActionBar().setHomeButtonEnabled(true);
+        if (getSupportActionBar() != null) getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        setTitle(R.string.action_profile);
+
         mAvatarImage = findViewById(R.id.image_choose_avatar);
+        mUsername = findViewById(R.id.text_username);
+        mEmail = findViewById(R.id.text_email);
 
-        findViewById(R.id.image_choose_avatar).setOnClickListener(this);
-        findViewById(R.id.text_choose_avatar).setOnClickListener(this);
+        mAvatarImage.setOnClickListener(v -> showAvatarPicker());
+        findViewById(R.id.text_choose_avatar).setOnClickListener(v -> showAvatarPicker());
+        findViewById(R.id.button_edit_username).setOnClickListener(v -> editUsernameDialog());
 
-        retrieveProfileImage();
-    }
-
-    private void retrieveProfileImage(){
-        RequestOptions requestOptions = new RequestOptions()
-                .error(R.drawable.cwm_logo)
-                .placeholder(R.drawable.cwm_logo);
-
-        int avatar = 0;
-        try{
-            avatar = Integer.parseInt(((UserClient)getApplicationContext()).getUser().getAvatar());
-        }catch (NumberFormatException e){
-            Log.e(TAG, "retrieveProfileImage: no avatar image. Setting default. " + e.getMessage() );
-        }
-
-        Glide.with(ProfileActivity.this)
-                .setDefaultRequestOptions(requestOptions)
-                .load(avatar)
-                .into(mAvatarImage);
-    }
-
-    @Override
-    public void onClick(View v) {
-        mImageListFragment = new ImageListFragment();
-        getSupportFragmentManager().beginTransaction()
-                .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_in_down, R.anim.slide_out_down, R.anim.slide_out_up)
-                .replace(R.id.fragment_container, mImageListFragment, getString(R.string.fragment_image_list))
-                .commit();
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-
-        switch (item.getItemId()){
-            case android.R.id.home:{
+        ((UserClient) getApplicationContext()).ensureUser(user -> {
+            if (user == null) {
                 finish();
+                return;
             }
-        }
-        return super.onOptionsItemSelected(item);
+            mUser = user;
+            showProfile();
+        });
     }
 
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        return super.onCreateOptionsMenu(menu);
+    private void showProfile() {
+        mUsername.setText(mUser.getUsername());
+        mEmail.setText(mUser.getEmail());
+        Glide.with(this).load(Avatars.resolve(this, mUser.getAvatar())).into(mAvatarImage);
     }
 
-    @Override
-    public void onImageSelected(int resource) {
-
-
+    private void showAvatarPicker() {
+        if (mUser == null) return;
         getSupportFragmentManager().beginTransaction()
-                .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_in_down, R.anim.slide_out_down, R.anim.slide_out_up)
-                .remove(mImageListFragment)
+                .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_out_up, R.anim.slide_in_down, R.anim.slide_out_down)
+                .replace(R.id.fragment_container, ImageListFragment.newInstance(), getString(R.string.fragment_image_list))
+                .addToBackStack(getString(R.string.fragment_image_list)) // so Back closes the picker
                 .commit();
+    }
 
+    @Override
+    public void onImageSelected(String avatarName) {
+        getSupportFragmentManager().popBackStack();
+        mUser.setAvatar(avatarName);
+        saveProfile();
+    }
 
-        RequestOptions requestOptions = new RequestOptions()
-                .placeholder(R.drawable.cwm_logo)
-                .error(R.drawable.cwm_logo);
+    private void editUsernameDialog() {
+        if (mUser == null) return;
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(MAX_USERNAME_LENGTH)});
+        input.setText(mUser.getUsername());
+        input.setSelection(input.getText().length());
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
 
-        Glide.with(this)
-                .setDefaultRequestOptions(requestOptions)
-                .load(resource)
-                .into(mAvatarImage);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.edit_username)
+                .setView(input, pad, pad / 2, pad, 0)
+                .setPositiveButton(R.string.save, (d, w) -> {
+                    String name = input.getText().toString().trim();
+                    if (Check.isEmpty(name)) return;
+                    mUser.setUsername(name);
+                    saveProfile();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
 
-        User user = ((UserClient)getApplicationContext()).getUser();
-        user.setAvatar(String.valueOf(resource));
-
+    /** Saves the profile. New messages use the new name/avatar; old messages keep the old one. */
+    private void saveProfile() {
+        showProfile();
         FirebaseFirestore.getInstance()
                 .collection(getString(R.string.collection_users))
-                .document(FirebaseAuth.getInstance().getUid())
-                .set(user);
+                .document(mUser.getUser_id())
+                .set(mUser)
+                .addOnSuccessListener(r -> Toast.makeText(this, R.string.profile_saved, Toast.LENGTH_SHORT).show())
+                .addOnFailureListener(e -> Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show());
     }
 
+    @Override
+    public boolean onSupportNavigateUp() {
+        if (getSupportFragmentManager().getBackStackEntryCount() > 0) {
+            getSupportFragmentManager().popBackStack();
+        } else {
+            finish();
+        }
+        return true;
+    }
 }

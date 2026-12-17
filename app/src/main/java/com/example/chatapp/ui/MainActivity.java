@@ -1,215 +1,169 @@
 package com.example.chatapp.ui;
 
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
-import android.support.annotation.NonNull;
-import android.support.annotation.Nullable;
-import android.support.design.widget.Snackbar;
-import android.support.v7.app.AlertDialog;
-import android.support.v7.app.AppCompatActivity;
-import android.support.v7.widget.LinearLayoutManager;
-import android.support.v7.widget.RecyclerView;
+import android.text.InputFilter;
 import android.text.InputType;
-import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.DividerItemDecoration;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.chatapp.Constants;
 import com.example.chatapp.R;
+import com.example.chatapp.UserClient;
 import com.example.chatapp.adapters.ChatroomRecyclerAdapter;
 import com.example.chatapp.models.Chatroom;
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
+import com.example.chatapp.util.Check;
+import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.EventListener;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.FirebaseFirestoreSettings;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.google.firebase.firestore.QuerySnapshot;
 
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Set;
-import static com.example.chatapp.Constants.ERROR_DIALOG_REQUEST;
+import java.util.Collections;
 
 public class MainActivity extends AppCompatActivity implements
-        View.OnClickListener,
-        ChatroomRecyclerAdapter.ChatroomRecyclerClickListener
-{
-
-    private static final String TAG = "MainActivity";
-
+        ChatroomRecyclerAdapter.ChatroomRecyclerClickListener {
 
     private ProgressBar mProgressBar;
+    private TextView mEmptyView;
 
-
-    private ArrayList<Chatroom> mChatrooms = new ArrayList<>();
-    private Set<String> mChatroomIds = new HashSet<>();
+    private final ArrayList<Chatroom> mChatrooms = new ArrayList<>();
     private ChatroomRecyclerAdapter mChatroomRecyclerAdapter;
-    private RecyclerView mChatroomRecyclerView;
     private ListenerRegistration mChatroomEventListener;
     private FirebaseFirestore mDb;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
-        mProgressBar = findViewById(R.id.progressBar);
-        mChatroomRecyclerView = findViewById(R.id.chatrooms_recycler_view);
 
-        findViewById(R.id.fab_create_chatroom).setOnClickListener(this);
+        // Android may restart the app straight onto this screen: send signed-out users to login.
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            goToLogin();
+            return;
+        }
+
+        setContentView(R.layout.activity_main);
+        setTitle(R.string.title_chatrooms);
+        mProgressBar = findViewById(R.id.progressBar);
+        mEmptyView = findViewById(R.id.empty_view);
+        findViewById(R.id.fab_create_chatroom).setOnClickListener(v -> newChatroomDialog());
 
         mDb = FirebaseFirestore.getInstance();
 
-        initSupportActionBar();
-        initChatroomRecyclerView();
-    }
+        RecyclerView recyclerView = findViewById(R.id.chatrooms_recycler_view);
+        mChatroomRecyclerAdapter = new ChatroomRecyclerAdapter(mChatrooms, this);
+        recyclerView.setAdapter(mChatroomRecyclerAdapter);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        recyclerView.addItemDecoration(new DividerItemDecoration(this, DividerItemDecoration.VERTICAL));
 
-    private void initSupportActionBar(){
-        setTitle("Chatrooms");
+        // Make sure the profile is loaded (needed to send messages).
+        ((UserClient) getApplicationContext()).ensureUser(user -> { });
     }
-
 
     @Override
-    public void onClick(View view) {
-        switch (view.getId()){
+    protected void onStart() {
+        super.onStart();
+        if (mDb != null) listenForChatrooms();
+    }
 
-            case R.id.fab_create_chatroom:{
-                newChatroomDialog();
-            }
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // The old version added a new listener on every resume and never removed them.
+        if (mChatroomEventListener != null) {
+            mChatroomEventListener.remove();
+            mChatroomEventListener = null;
         }
     }
 
-    private void initChatroomRecyclerView(){
-        mChatroomRecyclerAdapter = new ChatroomRecyclerAdapter(mChatrooms, this);
-        mChatroomRecyclerView.setAdapter(mChatroomRecyclerAdapter);
-        mChatroomRecyclerView.setLayoutManager(new LinearLayoutManager(this));
-    }
-
-    private void getChatrooms(){
-
-        FirebaseFirestoreSettings settings = new FirebaseFirestoreSettings.Builder()
-                .setTimestampsInSnapshotsEnabled(true)
-                .build();
-        mDb.setFirestoreSettings(settings);
-
-        CollectionReference chatroomsCollection = mDb
-                .collection(getString(R.string.collection_chatrooms));
-
-        mChatroomEventListener = chatroomsCollection.addSnapshotListener(new EventListener<QuerySnapshot>() {
-            @Override
-            public void onEvent(@Nullable QuerySnapshot queryDocumentSnapshots, @Nullable FirebaseFirestoreException e) {
-                Log.d(TAG, "onEvent: called.");
-
-                if (e != null) {
-                    Log.e(TAG, "onEvent: Listen failed.", e);
-                    return;
-                }
-
-                if(queryDocumentSnapshots != null){
-                    for (QueryDocumentSnapshot doc : queryDocumentSnapshots) {
-
-                        Chatroom chatroom = doc.toObject(Chatroom.class);
-                        if(!mChatroomIds.contains(chatroom.getChatroom_id())){
-                            mChatroomIds.add(chatroom.getChatroom_id());
-                            mChatrooms.add(chatroom);
-                        }
+    private void listenForChatrooms() {
+        showProgress(mChatrooms.isEmpty());
+        mChatroomEventListener = mDb.collection(getString(R.string.collection_chatrooms))
+                .addSnapshotListener((snapshots, e) -> {
+                    showProgress(false);
+                    if (e != null) {
+                        Snackbar.make(findViewById(android.R.id.content),
+                                R.string.error_loading_chatrooms, Snackbar.LENGTH_LONG).show();
+                        return;
                     }
-                    Log.d(TAG, "onEvent: number of chatrooms: " + mChatrooms.size());
-                    mChatroomRecyclerAdapter.notifyDataSetChanged();
-                }
+                    if (snapshots == null) return;
 
-            }
-        });
+                    // Rebuild the list each time, so renamed/deleted rooms are reflected too.
+                    mChatrooms.clear();
+                    for (QueryDocumentSnapshot doc : snapshots) {
+                        Chatroom chatroom = doc.toObject(Chatroom.class);
+                        if (chatroom.getChatroom_id() == null) chatroom.setChatroom_id(doc.getId());
+                        mChatrooms.add(chatroom);
+                    }
+                    // Newest activity first. Sorted here because old rooms have no timestamp
+                    // and Firestore's orderBy would hide them.
+                    Collections.sort(mChatrooms, (a, b) -> Long.compare(b.activityTime(), a.activityTime()));
+                    mChatroomRecyclerAdapter.notifyDataSetChanged();
+                    mEmptyView.setVisibility(mChatrooms.isEmpty() ? View.VISIBLE : View.GONE);
+                });
     }
 
-    private void buildNewChatroom(String chatroomName){
-
+    private void buildNewChatroom(String chatroomName) {
         final Chatroom chatroom = new Chatroom();
         chatroom.setTitle(chatroomName);
-
-        FirebaseFirestoreSettings settings = new FirebaseFirestoreSettings.Builder()
-                .setTimestampsInSnapshotsEnabled(true)
-                .build();
-        mDb.setFirestoreSettings(settings);
+        chatroom.setCreated_by(FirebaseAuth.getInstance().getUid());
 
         DocumentReference newChatroomRef = mDb
                 .collection(getString(R.string.collection_chatrooms))
                 .document();
-
         chatroom.setChatroom_id(newChatroomRef.getId());
 
-        newChatroomRef.set(chatroom).addOnCompleteListener(new OnCompleteListener<Void>() {
-            @Override
-            public void onComplete(@NonNull Task<Void> task) {
-                hideDialog();
-
-                if(task.isSuccessful()){
-                    navChatroomActivity(chatroom);
-                }else{
-                    View parentLayout = findViewById(android.R.id.content);
-                    Snackbar.make(parentLayout, "Something went wrong.", Snackbar.LENGTH_SHORT).show();
-                }
+        showProgress(true);
+        newChatroomRef.set(chatroom).addOnCompleteListener(task -> {
+            showProgress(false);
+            if (task.isSuccessful()) {
+                navChatroomActivity(chatroom);
+            } else {
+                Snackbar.make(findViewById(android.R.id.content),
+                        R.string.error_generic, Snackbar.LENGTH_SHORT).show();
             }
         });
     }
 
-    private void navChatroomActivity(Chatroom chatroom){
-        Intent intent = new Intent(MainActivity.this, ChatroomActivity.class);
+    private void navChatroomActivity(Chatroom chatroom) {
+        Intent intent = new Intent(this, ChatroomActivity.class);
         intent.putExtra(getString(R.string.intent_chatroom), chatroom);
         startActivity(intent);
     }
 
-    private void newChatroomDialog(){
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Enter a chatroom name");
-
+    private void newChatroomDialog() {
         final EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_TEXT);
-        builder.setView(input);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        input.setHint(R.string.chatroom_name_hint);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Constants.MAX_CHATROOM_NAME_LENGTH)});
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
 
-        builder.setPositiveButton("CREATE", new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                if(!input.getText().toString().equals("")){
-                    buildNewChatroom(input.getText().toString());
-                }
-                else {
-                    Toast.makeText(MainActivity.this, "Enter a chatroom name", Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
-        builder.setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                dialog.cancel();
-            }
-        });
-
-        builder.show();
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if(mChatroomEventListener != null){
-            mChatroomEventListener.remove();
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        getChatrooms();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.action_create_chatroom)
+                .setView(input, pad, pad / 2, pad, 0)
+                .setPositiveButton(R.string.create, (dialog, which) -> {
+                    String name = input.getText().toString().trim();
+                    if (!Check.isEmpty(name)) {
+                        buildNewChatroom(name);
+                    } else {
+                        Toast.makeText(this, R.string.chatroom_name_hint, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     @Override
@@ -217,8 +171,19 @@ public class MainActivity extends AppCompatActivity implements
         navChatroomActivity(mChatrooms.get(position));
     }
 
-    private void signOut(){
-        FirebaseAuth.getInstance().signOut();
+    private void signOut() {
+        new AlertDialog.Builder(this)
+                .setMessage(R.string.sign_out_confirm)
+                .setPositiveButton(R.string.action_sign_out, (d, w) -> {
+                    FirebaseAuth.getInstance().signOut();
+                    ((UserClient) getApplicationContext()).setUser(null);
+                    goToLogin();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void goToLogin() {
         Intent intent = new Intent(this, LoginActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
@@ -228,35 +193,23 @@ public class MainActivity extends AppCompatActivity implements
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.menu_main, menu);
-        return super.onCreateOptionsMenu(menu);
+        return true;
     }
-
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        switch(item.getItemId()){
-            case R.id.action_sign_out:{
-                signOut();
-                return true;
-            }
-            case R.id.action_profile:{
-                startActivity(new Intent(this, ProfileActivity.class));
-                return true;
-            }
-            default:{
-                return super.onOptionsItemSelected(item);
-            }
+        int id = item.getItemId();
+        if (id == R.id.action_sign_out) {
+            signOut();
+            return true;
+        } else if (id == R.id.action_profile) {
+            startActivity(new Intent(this, ProfileActivity.class));
+            return true;
         }
-
+        return super.onOptionsItemSelected(item);
     }
 
-    private void showDialog(){
-        mProgressBar.setVisibility(View.VISIBLE);
+    private void showProgress(boolean show) {
+        mProgressBar.setVisibility(show ? View.VISIBLE : View.GONE);
     }
-
-    private void hideDialog(){
-        mProgressBar.setVisibility(View.GONE);
-    }
-
-
 }

@@ -3,6 +3,8 @@ package com.example.chatapp.models;
 import android.os.Parcel;
 import android.os.Parcelable;
 
+import androidx.annotation.NonNull;
+
 public class User implements Parcelable {
 
     private String email;
@@ -18,7 +20,6 @@ public class User implements Parcelable {
     }
 
     public User() {
-
     }
 
     protected User(Parcel in) {
@@ -40,56 +41,34 @@ public class User implements Parcelable {
         }
     };
 
-    public String getAvatar() {
-        return avatar;
+    /** "jane.doe@mail.com" becomes "jane.doe". */
+    public static String usernameFromEmail(String email) {
+        if (email == null) return "";
+        int at = email.indexOf('@');
+        return at > 0 ? email.substring(0, at) : email;
     }
 
-    public void setAvatar(String avatar) {
-        this.avatar = avatar;
-    }
+    public String getAvatar() { return avatar; }
+    public void setAvatar(String avatar) { this.avatar = avatar; }
 
-    public static Creator<User> getCREATOR() {
-        return CREATOR;
-    }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
-    public String getEmail() {
-        return email;
-    }
+    public String getUser_id() { return user_id; }
+    public void setUser_id(String user_id) { this.user_id = user_id; }
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
 
-    public String getUser_id() {
-        return user_id;
-    }
-
-    public void setUser_id(String user_id) {
-        this.user_id = user_id;
-    }
-
-    public String getUsername() {
-        return username;
-    }
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
+    @NonNull
     @Override
     public String toString() {
-        return "User{" +
-                "email='" + email + '\'' +
-                ", user_id='" + user_id + '\'' +
-                ", username='" + username + '\'' +
-                ", avatar='" + avatar + '\'' +
-                '}';
+        return "User{email='" + email + "', user_id='" + user_id + "', username='" + username
+                + "', avatar='" + avatar + "'}";
     }
 
     @Override
-    public int describeContents() {
-        return 0;
-    }
+    public int describeContents() { return 0; }
 
     @Override
     public void writeToParcel(Parcel dest, int flags) {

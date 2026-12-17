@@ -1,33 +1,71 @@
 <resources>
     <string name="app_name">Chatapp</string>
+    <string name="tagline">Chat rooms for everyone</string>
+    <string name="title_chatrooms">Chatrooms</string>
+
+    <!-- Login & register -->
     <string name="prompt_email">Email</string>
-    <string name="prompt_password">Password (optional)</string>
-    <string name="action_sign_in">Sign in or register</string>
-    <string name="action_sign_in_short">Sign in</string>
-    <string name="action_sign_out">Sign out</string>
-    <string name="error_invalid_email">This email address is invalid</string>
-    <string name="error_invalid_password">This password is too short</string>
-    <string name="error_incorrect_password">This password is incorrect</string>
-    <string name="error_field_required">This field is required</string>
-    <string name="resend_verification_email">Resend Verification Email</string>
-    <string name="forgot_password">Forgot Password</string>
-    <string name="register">Register</string>
-    <string name="sign_in">Sign In</string>
     <string name="password">Password</string>
-    <string name="tabian_consulting_logo">Tabian Consulting Logo</string>
-    <string name="email_registration">Email Registration</string>
-    <string name="email">Email</string>
-    <string name="confirm_password">Confirm Password</string>
-    <string name="collection_users">Users</string>
-    <string name="collection_chatrooms">Chatrooms</string>
-    <string name="collection_chat_messages">Chat Messages</string>
-    <string name="collection_chatroom_user_list">User List</string>
-    <string name="intent_chatroom">intent_chatroom</string>
-    <string name="intent_user_list">intent_user_list</string>
-    <string name="fragment_user_list">User List</string>
-    <string name="fragment_image_list">Image List</string>
-    <string name="action_create_chatroom">Create Chatroom</string>
+    <string name="password_hint_new">Password (at least 6 characters)</string>
+    <string name="confirm_password">Confirm password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="register">Register</string>
+    <string name="no_account_register">No account yet? Register</string>
+    <string name="email_registration">Create an account</string>
+    <string name="account_created">Account created. Welcome!</string>
+    <string name="forgot_password">Forgot password?</string>
+    <string name="forgot_password_message">We\'ll email you a link to choose a new password.</string>
+    <string name="reset_email_sent">Check your inbox for the reset link.</string>
+    <string name="send">Send</string>
+
+    <!-- Errors -->
+    <string name="error_fill_all_fields">Please fill in all the fields.</string>
+    <string name="error_invalid_email">This email address is invalid.</string>
+    <string name="error_invalid_password">Password must be at least 6 characters.</string>
+    <string name="error_passwords_dont_match">Passwords do not match.</string>
+    <string name="error_email_taken">An account with this email already exists.</string>
+    <string name="error_wrong_login">Wrong email or password.</string>
+    <string name="error_network">No internet connection. Try again.</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="error_loading_chatrooms">Could not load chatrooms.</string>
+    <string name="error_loading_messages">Could not load messages.</string>
+    <string name="error_sending">Message not sent. Try again.</string>
+
+    <!-- Chatrooms -->
+    <string name="action_create_chatroom">New chatroom</string>
+    <string name="chatroom_name_hint">Enter a chatroom name</string>
+    <string name="create">Create</string>
+    <string name="empty_chatrooms">No chatrooms yet.\nTap + to create the first one.</string>
+    <string name="no_messages_yet">No messages yet</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="sign_out_confirm">Sign out of Chatapp?</string>
+
+    <!-- Chat -->
+    <string name="message_hint">Message…</string>
+    <string name="empty_chat">No messages yet. Say hi! 👋</string>
+    <string name="sending">sending…</string>
     <string name="action_leave_chatroom">Leave chatroom</string>
-    <string name="action_chatroom_user_list">User list</string>
+    <string name="leave_chatroom_confirm">Leave \"%1$s\"? You can join again any time.</string>
+    <string name="action_chatroom_user_list">Members</string>
+    <plurals name="member_count">
+        <item quantity="one">%d member</item>
+        <item quantity="other">%d members</item>
+    </plurals>
+
+    <!-- Profile -->
     <string name="action_profile">Profile</string>
+    <string name="choose_avatar">Choose an avatar</string>
+    <string name="edit_username">Change username</string>
+    <string name="save">Save</string>
+    <string name="profile_saved">Profile saved</string>
+
+    <!-- Firestore collection names (unchanged so existing data keeps working) -->
+    <string name="collection_users" translatable="false">Users</string>
+    <string name="collection_chatrooms" translatable="false">Chatrooms</string>
+    <string name="collection_chat_messages" translatable="false">Chat Messages</string>
+    <string name="collection_chatroom_user_list" translatable="false">User List</string>
+
+    <string name="intent_chatroom" translatable="false">intent_chatroom</string>
+    <string name="fragment_user_list" translatable="false">User List</string>
+    <string name="fragment_image_list" translatable="false">Image List</string>
 </resources>
